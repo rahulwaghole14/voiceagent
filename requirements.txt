@@ -1,0 +1,11 @@
+pipecat-ai[deepgram,openrouter,cartesia,silero]==0.0.92
+PyAudio==0.2.14
+python-dotenv==1.2.1
+fastapi==0.116.2
+uvicorn==0.38.0
+websockets==15.0.1
+aiosqlite==0.21.0
+# Pipecat's OpenRouter adapter uses this client for streaming.
+openai==2.8.1
+deepgram-sdk==4.7.0
+cartesia==2.0.3

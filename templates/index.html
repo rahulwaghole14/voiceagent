@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay · Voice console</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0e12;color:#edf1f6;font:14px/1.5 "Segoe UI",sans-serif;--mint:#64e4bc;--dim:#9ca7b6;--line:#293039;color-scheme:dark}
+header,main{max-width:1240px;margin:auto;padding:0 4%}header,.row,.brand,.tabbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:78px;border-bottom:1px solid var(--line)}.brand{font-size:21px;letter-spacing:-.6px;font-weight:650}.brand svg{background:var(--mint);border-radius:10px;padding:5px}
+small,label,.dim,time{color:var(--dim);font-size:13px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.9px}h2{font-size:16px;font-weight:600}.intro{margin:28px 0 22px}.grid{display:grid;grid-template-columns:minmax(300px, 38%) minmax(0,1fr);gap:20px;padding-bottom:35px}
+.card,dialog{background:#13171e;border:1px solid var(--line);border-radius:16px;overflow:hidden}.pad{padding:20px}.card+.card{margin-top:16px}
+input,select,textarea,button{font:inherit;color:inherit;border:1px solid #333d48;border-radius:8px;padding:9px 11px;background:#0c1016;max-width:100%}
+input,select,textarea{width:100%;margin-top:5px;color:#eef2f7}textarea{resize:vertical;display:block;line-height:1.45}label{display:block;margin-top:13px;font-weight:500}button{cursor:pointer;background:#1d242e;font-weight:600;white-space:nowrap}button:hover{filter:brightness(1.2)}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus,textarea:focus,select:focus{outline:2px solid var(--mint)}
+#toggle{background:var(--mint);color:#07261e;padding:12px 22px;min-width:148px;border:0;font-size:15px}#toggle.stop{background:#ff948f;color:#380d0d}.link{color:var(--mint);background:none;border:0;padding:3px;font-size:13px}
+#state{font-size:13px;background:#212731;border-radius:25px;padding:5px 12px;color:#b6c0cb}#state:before{content:"";display:inline-block;margin-right:7px;width:7px;height:7px;border-radius:100%;background:currentColor}#state.live{color:var(--mint);background:#14342d}
+.right{display:flex;flex-direction:column;min-width:0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0 0}.metrics div{background:#0e1218;padding:13px;border-radius:10px}.metrics b{display:block;font:600 24px/1.5 Consolas,monospace}.metrics b:after{content:" ms";color:var(--dim);font:13px "Segoe UI"}
+.panel{display:flex;flex-direction:column;flex:1}.tabbar{border-bottom:1px solid var(--line);justify-content:flex-start;padding:0 18px;gap:20px}.tabbar button{border:0;border-radius:0;background:none;border-bottom:2px solid transparent;color:var(--dim);padding:16px 1px}.tabbar .chosen{color:var(--mint);border-color:currentColor}.scroll{height:340px;overflow:auto;flex:auto;padding:20px}.empty{height:100%;display:grid;place-content:center;text-align:center;color:var(--dim);gap:8px}.empty strong{font-size:16px;color:#e1e6ed}.wave{font:28px monospace;color:var(--mint);letter-spacing:3px}.line{margin:0 0 17px;overflow-wrap:anywhere;white-space:pre-wrap}.line b{color:#a4bbff;margin-right:10px;font-size:13px}.assistant b{color:var(--mint)}.line time{font-size:12px}.line p{margin-top:4px}.error,.interruption,#error{color:#ffb29b}#error:not(:empty){padding:12px 16px;background:#38201d;border-radius:10px;margin-bottom:16px}.notes{border-top:1px solid var(--line);padding:17px 20px}.notes label{margin:0}.notes textarea{margin:10px 0}.entry{width:100%;text-align:left;margin-bottom:10px;white-space:normal;overflow-wrap:anywhere}.entry small{display:block;margin-top:5px}dialog{width:min(620px,95vw);color:inherit;padding:0}dialog::backdrop{background:#000a}dialog .scroll{height:40vh} [hidden]{display:none!important}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.intro{flex-wrap:wrap}h1{font-size:23px}header{height:66px}.metrics div{padding:9px}.metrics small{font-size:11px}.pad{padding:16px}.scroll{height:320px}.brand small{display:none}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0a2820" stroke-width="2.4" stroke-linecap="round"><path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4"/></svg>Relay <small>／ Voice console</small></div><span id="state">Connecting</span></header>
+<main>
+<div class="row intro"><div><h1>Sales agent</h1><p class="dim">Local audio session</p></div><button id="toggle" disabled>▶　Start call</button></div>
+<div role="alert" id="error"></div>
+<div class="grid">
+<form id="config">
+<section class="card pad"><div class="row"><h2>Audio routing</h2><button type="button" class="link" id="refresh">↻ Refresh</button></div>
+<label>Input · caller audio<select name="input_device_index" required></select></label>
+<label>Output · agent voice<select name="output_device_index" required></select></label></section>
+<section class="card pad"><h2>Agent settings</h2>
+<label>Agent name<input name="agent_name" maxlength="80" required></label>
+<label>Cartesia voice ID<input name="voice_id" required maxlength="200" placeholder="Paste your voice ID"></label>
+<label>Greeting line<textarea name="greeting" required maxlength="600" rows="3"></textarea></label>
+<label>System prompt<textarea name="system_prompt" required maxlength="12000" rows="7"></textarea></label>
+</section></form>
+<div class="right">
+<section class="card pad"><div class="row"><h2>Response latency</h2><small>Time to first byte</small></div>
+<div class="metrics"><div><small>STT · Speech</small><b id="STT">—</b></div><div><small>LLM · Reply</small><b id="LLM">—</b></div><div><small>TTS · Voice</small><b id="TTS">—</b></div></div></section>
+<section class="card panel">
+<div class="tabbar"><button id="current" class="chosen">Live transcript</button><button id="past">Call history</button></div>
+<div id="feed" class="scroll" aria-live="polite"></div>
+<div id="history" class="scroll" hidden></div>
+<div class="notes" id="notesBox"><div class="row"><label for="notes">Lead outcome &amp; notes</label><button class="link" id="save" disabled>Save notes</button></div>
+<textarea id="notes" rows="3" maxlength="5000" placeholder="Interest, next steps, preferred demo time…" disabled></textarea><small id="saved">Start a call to add notes.</small></div>
+</section></div></div>
+</main>
+<dialog id="review"><div class="row pad"><h2 id="title"></h2><button id="close">Close</button></div><div id="record" class="scroll"></div><div class="notes"><label for="memo">Lead outcome &amp; notes</label><textarea rows="3" maxlength="5000" id="memo"></textarea><div class="row"><small id="result"></small><button id="update">Save notes</button></div></div></dialog>
+<script>
+const $=id=>document.getElementById(id), form=$('config'), fields=form.elements
+let statusNow='idle', online=false, busy=false, call=null, reviewed=null, loaded=false
+function warn(e){$('error').textContent=e.message||String(e)}
+async function api(path,body,method='POST'){
+ const r=await fetch('/api/'+path,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(Array.isArray(d.detail)?d.detail.map(x=>x.loc.at(-1)+' '+x.msg).join(', '):d.detail||'Request failed. Check the server.')}
+ return r.json()
+}
+function controls(){
+ const active=statusNow!=='idle'
+ $('state').textContent=online?statusNow[0].toUpperCase()+statusNow.slice(1):'Reconnecting'
+ $('state').className=online?statusNow:''
+ $('toggle').classList.toggle('stop',active)
+ $('toggle').textContent=active?'■　Stop call':'▶　Start call'
+ $('toggle').disabled=busy||statusNow==='stopping'||(!active&&(!online||!loaded))
+ for(const f of fields)f.disabled=active||busy
+}
+async function devices(){
+ const data=await api('devices')
+ for(const kind of ['input','output']){
+ const s=fields[kind+'_device_index'], old=s.value
+ s.replaceChildren(...data[kind+'s'].map(d=>new Option('#'+d.index+' · '+d.name+' · '+d.host+' · '+d.sample_rate+' Hz',d.index)))
+ if([...s.options].some(o=>o.value===old))s.value=old
+ }
+ if(!data.inputs.length||!data.outputs.length)throw Error('Connect both a recording and playback device, then refresh.')
+}
+$('refresh').onclick=()=>{ $('error').textContent='';devices().catch(warn) }
+form.onsubmit=e=>e.preventDefault()
+$('toggle').onclick=async()=>{
+ const start=statusNow==='idle'
+ if(start&&!form.reportValidity())return
+ const body=Object.fromEntries(new FormData(form))
+ busy=true;controls();$('error').textContent=''
+ try{await api(start?'start':'stop',start?body:{});if(start)show(false)}catch(e){warn(e)}finally{busy=false;controls()}
+}
+function reset(){
+ for(const k of ['STT','LLM','TTS'])$(k).textContent='—'
+ $('feed').innerHTML='<div class="empty"><span class="wave">╵╿┃╽┃╿╵</span><strong>Waiting for speech</strong>Caller and agent turns will appear here.</div>'
+}
+function render(e,box=$('feed')){
+ if(e.type==='metric'){if(box===$('feed'))$(e.stage).textContent=e.ms;return}
+ if(e.type==='error'&&box===$('feed'))warn(e.text)
+ box.querySelector('.empty')?.remove()
+ const row=document.createElement('div'),who=document.createElement('b'),time=document.createElement('time'),p=document.createElement('p')
+ row.className='line '+(e.role||e.type)
+ who.textContent=e.type==='line'?(e.role==='assistant'?'Agent':'Caller'):e.type==='error'?'Error':'Interruption'
+ time.textContent=new Date(e.at||Date.now()).toLocaleTimeString()
+ p.textContent=e.text;row.append(who,time,p);box.append(row);box.scrollTop=box.scrollHeight
+}
+function state(e){
+ statusNow=e.status
+ if(call!==e.id){
+ call=e.id;reset();$('notes').value='';$('notes').disabled=$('save').disabled=!call
+ $('saved').textContent=call?'Call #'+call:'Start a call to add notes.'
+ if(call)api('calls/'+call).then(d=>{if(call===d.id&&!$('notes').value)$('notes').value=d.notes}).catch(warn)
+ }
+ if(!$('history').hidden)historyList().catch(warn)
+ controls()
+}
+function connect(){
+ const ws=new WebSocket('ws://'+location.host+'/ws/logs')
+ ws.onmessage=msg=>{
+ const e=JSON.parse(msg.data)
+ if(e.type==='snapshot'){online=true;reset();state(e);e.events.forEach(x=>render(x))}
+ else if(e.type==='state')state(e)
+ else render(e)
+ }
+ ws.onclose=()=>{online=false;controls();setTimeout(connect,1500)}
+}
+function show(past){
+ $('history').hidden=!past;$('feed').hidden=$('notesBox').hidden=past
+ $('past').classList.toggle('chosen',past);$('current').classList.toggle('chosen',!past)
+ if(past)historyList().catch(warn)
+}
+$('past').onclick=()=>show(true);$('current').onclick=()=>show(false)
+async function historyList(before){
+ const box=$('history'), rows=await api('calls'+(before?'?before='+before:''))
+ if(!before)box.replaceChildren()
+ if(!box.children.length&&!rows.length)box.textContent='No saved calls yet.'
+ for(const r of rows){
+ const b=document.createElement('button'),s=document.createElement('small')
+ b.className='entry';b.textContent='#'+r.id+' · '+new Date(r.started_at).toLocaleString()
+ s.textContent=(r.ended_at?(r.avg_latency_ms??'—')+' ms avg':'In progress')+' · '+(r.notes.slice(0,100)||'No notes')
+ b.append(s);b.onclick=()=>review(r.id).catch(warn);box.append(b)
+ }
+ if(rows.length===25){const b=document.createElement('button');b.textContent='Older calls';b.onclick=()=>{b.remove();historyList(rows.at(-1).id).catch(warn)};box.append(b)}
+}
+async function review(id){
+ const d=await api('calls/'+id);reviewed=id;$('title').textContent='Call #'+id;$('memo').value=d.notes;$('result').textContent=''
+ $('record').replaceChildren();JSON.parse(d.transcript_json).forEach(e=>render(e,$('record')))
+ $('review').showModal();$('record').scrollTop=0
+}
+$('close').onclick=()=>$('review').close()
+async function save(id,notes,out){
+ try{await api('calls/'+id,{notes},'PATCH');out.textContent='Saved to call #'+id
+ if(call===id)$('notes').value=notes
+ if(!$('history').hidden)await historyList()
+ }catch(e){out.textContent=e.message}
+}
+$('save').onclick=()=>save(call,$('notes').value,$('saved'))
+$('update').onclick=()=>save(reviewed,$('memo').value,$('result'))
+$('notes').oninput=()=>$('saved').textContent='Unsaved changes'
+reset();connect()
+api('defaults').then(d=>{for(const [k,v] of Object.entries(d))fields[k].value=v;loaded=true;controls();return devices()}).catch(warn)
+</script>
+</body>
+</html>
